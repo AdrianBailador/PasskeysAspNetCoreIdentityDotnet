@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Sign in - Passkeys demo</title>
+  <link rel="stylesheet" href="/css/site.css" />
+</head>
+<body>
+  <h1>Sign in</h1>
+  <nav>
+    <a href="/">Home</a>
+    <a href="/register.html">Register</a>
+  </nav>
+
+  <form id="passkey-form">
+    <h2>With a passkey</h2>
+    <input
+      type="text"
+      id="username"
+      placeholder="Username (optional)"
+      autocomplete="username webauthn"
+    />
+    <button type="submit">Sign in with a passkey</button>
+  </form>
+
+  <form id="password-form">
+    <h2>With a password</h2>
+    <input type="text" id="pw-username" placeholder="Username" autocomplete="username" required />
+    <input type="password" id="pw-password" placeholder="Password" autocomplete="current-password" required />
+    <button type="submit">Sign in</button>
+  </form>
+
+  <div id="status"></div>
+
+  <script src="/js/passkeys.js"></script>
+  <script>
+    const status = document.getElementById('status');
+    const log = (msg) => { status.textContent = msg; };
+
+    // Conditional UI: offers saved passkeys as native autofill suggestions on the
+    // username field as soon as the page loads, before the user types anything.
+    // Requires autocomplete="username webauthn" on the input above.
+    if (window.PublicKeyCredential?.isConditionalMediationAvailable) {
+      PublicKeyCredential.isConditionalMediationAvailable().then(async (available) => {
+        if (!available) return;
+        try {
+          await signInWithPasskey(undefined, 'conditional');
+          log('Signed in via conditional UI.');
+        } catch {
+          // User hasn't picked a suggestion yet - this is expected while the page is idle.
+        }
+      });
+    }
+
+    document.getElementById('passkey-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value;
+      try {
+        await signInWithPasskey(username || undefined);
+        log('Signed in with a passkey.');
+      } catch (err) {
+        log(`Passkey sign-in failed: ${err.message}`);
+      }
+    });
+
+    document.getElementById('password-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('pw-username').value;
+      const password = document.getElementById('pw-password').value;
+
+      const response = await fetch('/account/login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+
+      log(response.ok ? 'Signed in.' : `Sign-in failed (${response.status}).`);
+    });
+  </script>
+</body>
+</html>
